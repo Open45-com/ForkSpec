@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ForkSpec · Compare interpretations</title>
+    <link rel="icon" href="./mark.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="logo">
+          <img src="./mark.svg" alt="" width="34" />ForkSpec
+        </div>
+        <nav>
+          <button id="workspace">Workspace</button
+          ><button id="saved">Saved examples <span id="count">0</span></button>
+        </nav>
+        <div class="mode">
+          <button id="switch" hidden></button><span id="badge"></span
+          ><button
+            id="reset"
+            title="Reset sample"
+            aria-label="Reset sample"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="app">Opening story…</main>
+    <dialog id="modal"></dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

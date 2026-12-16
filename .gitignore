@@ -6,3 +6,10 @@ dist/
 coverage/
 *.log
 .DS_Store
+
+manifest.yml
+test-results/
+playwright-report/
+exports/
+*.local.json
+forkspec-*.json
