@@ -998,3 +998,87 @@ summary:focus-visible {
     padding: 3px 4px;
   }
 }
+.families,
+.policyFields {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.families strong,
+.policy button[aria-pressed="true"] {
+  background: #d5f1e7;
+  color: #075b4d;
+  border-radius: 8px;
+  padding: 8px;
+}
+.policy {
+  max-width: 730px;
+  margin: 15px auto;
+  overflow-wrap: anywhere;
+  padding: 20px;
+}
+.policy .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.policy h1,
+.policy h2,
+.policy p,
+.policy details {
+  margin: 14px 0;
+  line-height: 1.45;
+}
+.policy p {
+  color: var(--muted);
+}
+.policyFields > * {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.policy input,
+.policy select {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  margin-top: 6px;
+  max-width: 100%;
+  background: white;
+}
+.policy input {
+  width: 100%;
+}
+.policy table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.policy td,
+.policy th {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.policy .split {
+  background: #fff1d9;
+  color: #74410d;
+  font-weight: 650;
+}
+.policy pre {
+  overflow: auto;
+  background: #edf3f1;
+  padding: 12px;
+}
+.policy summary {
+  cursor: pointer;
+}
+#jiraPolicy {
+  background: #e9f3f0;
+  border: 0;
+  color: #155d52;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 3px;
+  max-width: 128px;
+}

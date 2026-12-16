@@ -1,3 +1,5 @@
+import { detectPolicy } from "./policies.js";
+import { policyView } from "./policyView.js";
 import { testProposals } from "./linked.js";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -107,7 +109,7 @@ function currentStory() {
 function story() {
   if (!store.sample)
     return `<section class="jiraStory">
-    <div class="row"><div class="key">${icon(Bookmark, 14)}${esc(store.story.key)} · Shipping check</div>
+    <div class="row"><div class="key">${icon(Bookmark, 14)}${esc(store.story.key)} · <select id="jiraPolicy" aria-label="Policy family"><option value="shipping">Shipping</option><option value="refund">Refund window</option><option value="seats">Seat limit</option></select></div>
     <button id="ask" class="primary" title="Open ForkSpec Decision Guide in Rovo">${icon(MessagesSquare, 16)} Ask Rovo</button></div>
     <h1 id="summary">${esc(store.story.summary)}</h1>
     <p id="agentStatus" role="status"></p>
@@ -123,9 +125,24 @@ function story() {
     '</h1><p>Does the order qualify before or after the coupon is applied?</p></div><img src="./parcel.svg" alt=""></section>'
   );
 }
+function showPolicy(kind, limit) {
+  tab("workspace");
+  policyView(
+    $("app"),
+    store.sample
+      ? "Practice policy"
+      : store.story.key + " · " + store.story.summary,
+    workspace,
+    kind,
+    limit,
+  );
+}
 function workspace() {
   tab("workspace");
   $("app").innerHTML =
+    (store.sample
+      ? '<div class="families"><strong>Shipping</strong><button id="refund">Refund window</button><button id="seats">Seat limit</button></div>'
+      : "") +
     story() +
     '<div class="layout">' +
     (store.sample
@@ -154,6 +171,11 @@ function workspace() {
     (store.sample ? " Compare readings" : " Proposed rules") +
     '</h2><span id="delta" role="status"></span></div>' +
     '<div id="cards"></div><section class="panel" id="links" aria-label="Prior decision tests"></section><section id="decision" class="panel"></section></section></div>';
+  if (!store.sample)
+    $("jiraPolicy").onchange = (e) => showPolicy(e.target.value);
+  else
+    for (const kind of ["refund", "seats"])
+      $(kind).onclick = () => showPolicy(kind);
   if (!store.sample && !Number.isFinite(s.threshold))
     $("cartEditor").open = true;
   for (const key of ["subtotal", "coupon", "shipping", "threshold", "member"])
@@ -718,7 +740,9 @@ async function openStore(useSample) {
     document
       .querySelectorAll("header button")
       .forEach((el) => (el.disabled = false));
-    workspace();
+    const detected = !useSample && detectPolicy(store.story.summary);
+    if (detected) showPolicy(detected.kind, detected.limit);
+    else workspace();
   } catch (e) {
     $("app").innerHTML =
       '<p role="alert">' +

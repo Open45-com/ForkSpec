@@ -4,6 +4,12 @@ Codegeist 2026 · Software Teams · Jira Forge Custom UI
 
 **Would this customer pay ₹900 or ₹950?** A checkout story promises free shipping from ₹1,000. A ₹1,100 cart with a ₹200 coupon qualifies if the threshold is checked before discount. Checking afterwards adds ₹50 shipping. ForkSpec turns that ambiguity into a reproducible acceptance example a product manager can confirm.
 
+## Try a second requirement
+
+Choose **Refund window** or **Seat limit**. The Jira family selector sits beside the issue key. Simple summaries such as “Refund within 14 days” and “Allow 10 seats” suggest a family and limit. Check the inputs before choosing a reading. For 14 days with delivery on day 3, a day-15 claim fails the purchase rule and passes the delivery rule. With ten seats and two pending invites, the rules disagree at eight active users.
+
+Choose a rule and download the Node tests. Put a trusted policy.mjs beside the download, export the indicated boolean function and run the displayed command. These comparisons are local and temporary. Linked Jira history, save, Rovo and MCP currently cover shipping only.
+
 ## Primary demo in Jira Cloud
 
 Open an editable Jira work item, select **••• → Compare shipping with ForkSpec** or **Apps → ForkSpec**, then **Ask Rovo**. The production build reads the active issue and opens ForkSpec Decision Guide with the current rules and cart. Linked decisions use Teamwork Graph with a labeled Jira issue-link fallback. The PM explicitly confirms each Jira write. The Forge MCP action reads confirmed cases as the caller.
