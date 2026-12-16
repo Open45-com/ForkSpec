@@ -1,3 +1,4 @@
+import { clashes } from "./linked.js";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -47,6 +48,7 @@ const ruleText = (r, t) =>
 const letter = (i) => (i ? "B" : "A");
 let store,
   records = [],
+  links = { status: "loading", examples: [] },
   s,
   choice = null,
   busy = false;
@@ -111,7 +113,13 @@ function story() {
       : parseThreshold(store.story.summary) === null
         ? "Sample shipping rules and threshold. Verify relevance before saving to Jira."
         : "Threshold suggested from the summary. Review both proposed rules.") +
-    '</p></div><img src="./parcel.svg" alt=""></section>'
+    "</p>" +
+    (store.sample
+      ? ""
+      : '<button id="ask" class="primary">Ask ForkSpec in Rovo ' +
+        icon(ArrowRight) +
+        '</button><p role="status" id="agentStatus"></p>') +
+    '</div><img src="./parcel.svg" alt=""></section>'
   );
 }
 function workspace() {
@@ -134,13 +142,23 @@ function workspace() {
     '<section class="comparison"><div class="row heading"><h2>' +
     icon(GitFork, 21) +
     ' Compare readings</h2><span id="delta" role="status"></span></div>' +
-    '<div id="cards"></div><section id="decision" class="panel"></section></section></div>';
+    '<div id="cards"></div><section id="decision" class="panel"></section><section class="panel" id="links"></section></section></div>';
   for (const key of ["subtotal", "coupon", "shipping", "threshold", "member"])
     $(key).oninput = () => {
       if (key === "threshold") s.threshold = $(key).valueAsNumber;
       else
         s.cart[key] = key === "member" ? $(key).checked : $(key).valueAsNumber;
       changed();
+    };
+  if ($("ask"))
+    $("ask").onclick = async () => {
+      const status = $("agentStatus");
+      try {
+        await store.ask(s, links);
+      } catch {
+        status.textContent =
+          "Rovo unavailable. Open Rovo Chat and find ForkSpec Decision Guide, or continue manually.";
+      }
     };
   $("find").onclick = () => {
     const hit = search(s);
@@ -277,6 +295,74 @@ function card(result, i, differs) {
     "</button></article>"
   );
 }
+function linkedPanel() {
+  const panel = $("links");
+  if (!panel) return;
+  const notes = {
+    sample: "Synthetic link · local demo",
+    loading: "Checking Teamwork Graph…",
+    unavailable:
+      "Teamwork Graph unavailable. Linked decisions could not be checked.",
+    partial: "Partial results · some links or decisions could not be checked.",
+    ok: "Teamwork Graph · visible Jira decisions",
+  };
+  const conflicts = clashes(s, links.examples);
+  panel.innerHTML =
+    '<div class="row"><strong>Linked decisions</strong><small>' +
+    notes[links.status] +
+    "</small></div>" +
+    (conflicts.length
+      ? conflicts
+          .map((e, i) => {
+            const c = e.cart;
+            return (
+              '<div class="clash"><p><b>' +
+              esc(e.issueKey) +
+              "</b> confirmed " +
+              money(e.expected.total) +
+              " (" +
+              (e.expected.eligible ? "eligible" : "ineligible") +
+              ") for a " +
+              money(c.subtotal) +
+              " cart with " +
+              money(c.coupon) +
+              " off, " +
+              money(c.shipping) +
+              " shipping · " +
+              (c.member ? "Member" : "Guest") +
+              ".</p><p>On that cart, " +
+              e.against
+                .map(
+                  (j) =>
+                    "reading " +
+                    letter(j) +
+                    " gives " +
+                    money(e.results[j].total) +
+                    " (" +
+                    (e.results[j].eligible ? "eligible" : "ineligible") +
+                    ")",
+                )
+                .join(" and ") +
+              '.</p><button class="edit" id="use' +
+              i +
+              '">Try linked cart ' +
+              icon(ArrowRight) +
+              "</button></div>"
+            );
+          })
+          .join("")
+      : ["sample", "ok", "partial"].includes(links.status)
+        ? "<p>No conflicting example found at this threshold among the decisions checked.</p>"
+        : "");
+  conflicts.forEach(
+    (e, i) =>
+      ($("use" + i).onclick = () => {
+        s.cart = { ...e.cart };
+        choice = null;
+        workspace();
+      }),
+  );
+}
 function render() {
   let outcome;
   try {
@@ -285,10 +371,14 @@ function render() {
     $("cards").innerHTML = '<p role="alert">' + esc(error.message) + "</p>";
     $("delta").textContent = $("decision").innerHTML = "";
     $("find").disabled = true;
+    $("links").innerHTML = "";
+    if ($("ask")) $("ask").disabled = true;
     return;
   }
   const { results, delta, differs } = outcome;
   $("find").disabled = false;
+  if ($("ask")) $("ask").disabled = false;
+  linkedPanel();
   $("delta").className = differs ? "split" : "same";
   $("delta").textContent = delta
     ? money(delta) + " difference"
@@ -327,7 +417,33 @@ function render() {
     ">" +
     icon(Bookmark) +
     " Save example</button>";
-  $("save").onclick = save;
+  $("save").onclick = store.sample
+    ? save
+    : () => {
+        const warning = clashes(s, links.examples).filter((e) =>
+          e.against.includes(choice),
+        );
+        dialog(
+          "Save to " + esc(store.story.key) + "?",
+          "<p>" +
+            esc(ruleText(s.rules[choice], s.threshold)) +
+            " · Total " +
+            money(results[choice].total) +
+            "</p><p>This adds a regression example visible to people with issue access.</p>" +
+            (links.status !== "ok"
+              ? "<p>Linked decision check is " +
+                esc(links.status) +
+                ". Some conflicts may be missing.</p>"
+              : "") +
+            (warning.length
+              ? "<p>Conflicts with linked examples from " +
+                warning.map((e) => esc(e.issueKey)).join(", ") +
+                ". Review the policy before confirming.</p>"
+              : ""),
+          "Confirm Jira save",
+          save,
+        );
+      };
 }
 async function save() {
   if (busy) return;
@@ -439,6 +555,13 @@ async function openStore(useSample) {
       ? localStore
       : await jiraStore(await import("@forge/bridge"));
     records = await store.list();
+    links = { status: "loading", examples: [] };
+    const active = store;
+    Promise.resolve(active.links()).then((result) => {
+      if (store !== active) return;
+      links = result;
+      if ($("find") && !$("find").disabled) linkedPanel();
+    });
     $("count").textContent = records.length;
     $("badge").innerHTML = useSample
       ? icon(FlaskConical, 15) + " Sample mode"

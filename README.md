@@ -4,7 +4,13 @@ Codegeist 2026 · Software Teams · Jira Forge Custom UI
 
 **Would this customer pay ₹900 or ₹950?** A checkout story promises free shipping from ₹1,000. A ₹1,100 cart with a ₹200 coupon qualifies if the threshold is checked before discount. Checking afterwards adds ₹50 shipping. ForkSpec turns that ambiguity into a reproducible acceptance example a product manager can confirm.
 
-## Run the sample
+## Primary demo in Jira Cloud
+
+Open an editable Jira work item, select **Apps → ForkSpec**, then **Ask ForkSpec in Rovo**. The production build reads the active issue and opens ForkSpec Decision Guide with the current rules and cart. Linked decisions use Teamwork Graph. The PM explicitly confirms each Jira write. The Forge MCP action reads confirmed cases as the caller.
+
+See [Jira setup, live prompt and proof checklist](JIRA-DEMO.md) and [Marketplace draft and distribution constraints](MARKETPLACE.md). Live tenant verification and all release actions remain with central setup.
+
+## Offline development sample
 
 Use Node 22.14+ and npm. From the repository root run the following commands.
 
@@ -49,15 +55,11 @@ Saved examples are independent history snapshots, so conflicting decisions can c
 
 The [issue panel](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/) uses [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/) as the current user. It reads the issue summary and stores each decision under a separate [issue property](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-properties/) named `forkspec.v1.<uuid>`. Only a successful PUT adds a saved row. **Try sample** switches to local data. No Jira property is changed by sample reset.
 
-After authorization for a live test, use an Atlassian developer account and a Jira Cloud development site with installation rights. Install the Forge CLI locally with `npm install --no-save --package-lock=false @forge/cli`. Run `npx forge login`. Copy manifest.example.yml to the ignored manifest.yml, remove the placeholder id line and run `npx forge register` to assign a real app ID, or replace the placeholder with an existing authorized app ID. Keep credentials outside the repository.
-
-Build with `npm run build`, then run `npx forge lint`, `npx forge deploy -e development` and `npx forge install -e development` for Jira on the test site. Grant the declared read and write scopes. Open an editable issue with the sample summary in the new issue view, launch ForkSpec from the issue actions, confirm a decision, reopen and verify it on that issue only. Check with a second authorized user and verify sample isolation before distribution.
-
 The template and mocked REST contract have been checked locally. Live installation, iframe behavior, permissions and persistence need a real tenant. Issue properties are visible and editable to appropriately authorized callers. Never store secrets. History loads one read per property, filters by current issue key and does not migrate records across issue renames. Snapshot confirmation is not a signed approval.
 
 The [Codegeist rules](https://codegeist2026.devpost.com/rules) require a working Forge app, a judge installation link and setup instructions, and a public YouTube demonstration. Keep the demo under five minutes. [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) and submission remain separate release steps.
 
-## Read-only MCP handoff
+## Optional offline MCP handoff
 
 Export JSON from Saved examples. Configure an MCP stdio client to launch Node with the absolute path to mcp.js followed by the absolute path to that one JSON file. For example, from the repository root run the following command after placing the export in the ignored exports directory.
 

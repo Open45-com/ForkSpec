@@ -1,3 +1,4 @@
+import { linkedExamples, agentRequest, sampleLinks } from "./linked.js";
 import { verified } from "./domain.js";
 
 export const sampleStory = {
@@ -9,6 +10,7 @@ const localKey = "forkspec:v1:SHOP-142";
 export const localStore = {
   story: sampleStory,
   sample: true,
+  links: sampleLinks,
   async list() {
     return JSON.parse(localStorage.getItem(localKey) || "[]")
       .map((r) => verified(r, sampleStory.key))
@@ -25,8 +27,14 @@ export const localStore = {
   },
 };
 
-export async function jiraStore({ view, requestJira }) {
+export async function jiraStore({
+  view,
+  requestJira,
+  requestTeamworkGraph,
+  rovo,
+}) {
   const {
+    cloudId,
     extension: { issue },
   } = await view.getContext();
   const path = "/rest/api/3/issue/" + encodeURIComponent(issue.id);
@@ -44,6 +52,14 @@ export async function jiraStore({ view, requestJira }) {
   const { key, fields } = await call("?fields=summary");
   return {
     story: { source: "jira", key, summary: fields.summary },
+    links: () =>
+      linkedExamples({
+        cloudId,
+        issueId: issue.id,
+        requestTeamworkGraph,
+        requestJira,
+      }),
+    ask: (scenario, links) => rovo.open(agentRequest(key, scenario, links)),
     async list() {
       const { keys } = await call("/properties");
       const found = [];

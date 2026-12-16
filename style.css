@@ -549,3 +549,33 @@ dialog::backdrop {
     flex-wrap: wrap;
   }
 }
+#ask {
+  margin-top: 12px;
+}
+#links {
+  padding: 17px 20px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+#links:empty {
+  display: none;
+}
+#links small {
+  text-align: right;
+  font-size: 12px;
+}
+#links p {
+  margin-top: 6px;
+}
+.clash {
+  border-left: 3px solid #e0a151;
+  padding-left: 12px;
+  margin-top: 12px;
+}
+.clash b {
+  color: #86500f;
+}
+.clash .edit {
+  padding: 5px 0 0;
+  color: var(--green);
+}
