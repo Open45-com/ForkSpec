@@ -5,9 +5,11 @@
 ## Central setup
 
 1. Use Node 24 and the centrally installed Forge CLI. Run `npm ci` and `npm run build` in this repository. Only the compiled dist directory is a Custom UI resource. The backend handlers live in src/index.js.
-2. Central setup owns registration and deployment. The registered, ignored manifest.yml retains its existing app ID. This revision adds jira:issueAction (forkspec-compare), the linked-issues function (graph.handler) and its resolver on both surfaces. No new scopes. Preserve the current ID. On a fresh checkout, central setup must restore the registered manifest before deployment. Use the same environment for the panel, functions and agent.
+2. Central setup owns registration and deployment. The registered, ignored manifest.yml retains its existing app ID. Both manifests include `app.rovo` discovery metadata with the tag `forkspec`. Keep it alongside `app.runtime`. No new scopes. Preserve the current ID. On a fresh checkout, central setup must restore the registered manifest before deployment. Use the same environment for the panel, functions and agent.
 3. Run Forge lint, deploy to development, then install on the Jira Cloud site or upgrade its existing installation. Review scopes `read:jira-work`, `write:jira-work` and `read:graph:issue:jira`. Confirm site AI access, Rovo availability, app consent and a test user who can browse and edit the issues. The central owner must redeploy this revision and verify live requests.
 4. Verify the panel and Rovo agent before any distribution. Preserve a separate unlicensed judge installation as described in MARKETPLACE.md.
+
+Central setup reported that Forge CLI 16.2.0 remote-backed lint and deployment passed with `app.rovo` in a scratch copy. The standalone `@forge/manifest` 13.11.0 schema still rejects that field. Local tests assert its exact contents and validate the remaining template separately. Central setup should lint and deploy the full registered manifest and verify discovery on the target site.
 
 ## First minute in Jira
 

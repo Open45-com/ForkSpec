@@ -11,7 +11,8 @@ import {
 import { jiraStore, sampleStory } from "../storage.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { writeFile, unlink } from "node:fs/promises";
+import { readFile, writeFile, unlink } from "node:fs/promises";
+import { parse, stringify } from "yaml";
 
 const record = () =>
   confirm(sampleStory, sample(), 1, "abc", new Date().toISOString());
@@ -178,10 +179,39 @@ test("MCP stdio excludes proposals, corrupt totals and other issues", async () =
     await unlink(file);
   }
 });
-test("Forge template passes full local manifest validation", async () => {
+test("ForkSpec Rovo discovery metadata is exact and sits alongside the runtime", async () => {
+  const { app, modules } = parse(
+    await readFile("manifest.example.yml", "utf8"),
+  );
+  assert.deepEqual(app.rovo, {
+    tag: "forkspec",
+    description:
+      "Compare shipping rules and retrieve confirmed Jira regression examples.",
+    keywords: ["shipping", "checkout", "regression"],
+  });
+  assert.equal(app.runtime.name, "nodejs24.x");
+  assert.ok(
+    modules["rovo:agent"].some((agent) => agent.key === "forkspec-guide"),
+  );
+  assert.ok(
+    modules["rovo:mcp"].some((server) =>
+      server.tools.includes("confirmed-examples"),
+    ),
+  );
+});
+test("local Forge schema validates the template apart from separately tested app.rovo", async () => {
   const { validate } = await import("@forge/manifest");
-  const report = await validate(false, "manifest.example.yml");
-  assert.equal(report.success, true, JSON.stringify(report.errors));
+  // @forge/manifest 13.11.0 predates app.rovo. Only the temporary schema fixture omits it.
+  const template = parse(await readFile("manifest.example.yml", "utf8"));
+  delete template.app.rovo;
+  const fixture = "manifest." + crypto.randomUUID() + ".test.yml";
+  await writeFile(fixture, stringify(template), { flag: "wx" });
+  try {
+    const report = await validate(false, fixture);
+    assert.equal(report.success, true, JSON.stringify(report.errors));
+  } finally {
+    await unlink(fixture);
+  }
 });
 test("Jira successful save and reload preserve the exact regression", async () => {
   const r = record();

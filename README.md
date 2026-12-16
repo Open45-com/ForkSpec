@@ -39,7 +39,7 @@ npm audit
 
 The browser suite starts Vite if needed and uses installed Chrome. With Edge set `$env:CHROME_CHANNEL = 'msedge'` first. The production build creates the relative-path Forge resource in dist. Use the dev command for standalone sample mode.
 
-The Node suite covers the sample, invalid values, maximums, unseen amounts, a separate oracle over 34,560 small carts and rule combinations, mocked Jira persistence and denial, local Forge manifest validation and an MCP stdio client round trip. Browser checks cover saving, downloading, reloading, replaying, resetting, editing, convergence and widths from 360 to 1280 pixels.
+The Node suite covers the sample, invalid values, maximums, unseen amounts, a separate oracle over 34,560 small carts and rule combinations, mocked Jira persistence and denial, an exact `app.rovo` metadata check, local schema validation of the remaining Forge template and an MCP stdio client round trip. Browser checks cover saving, downloading, reloading, replaying, resetting, editing, convergence and widths from 360 to 1280 pixels.
 
 ## Decision model
 

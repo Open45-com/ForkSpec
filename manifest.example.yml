@@ -104,6 +104,10 @@ permissions:
     - read:jira-work
     - write:jira-work
 app:
+  rovo:
+    tag: forkspec
+    description: Compare shipping rules and retrieve confirmed Jira regression examples.
+    keywords: [shipping, checkout, regression]
   runtime:
     name: nodejs24.x
   id: ari:cloud:ecosystem::app/REPLACE-WITH-APP-ID
