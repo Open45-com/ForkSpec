@@ -1,3 +1,4 @@
+import { graphLinks, handler } from "../src/graph.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { confirm, sample } from "../domain.js";
@@ -98,24 +99,8 @@ test("MCP projects typed confirmed data only and identifies incomplete results",
 test("curated Graph traversal excludes foreign, inaccessible and duplicate issues, replays the same linked cart", async () => {
   const calls = [];
   const result = await linkedExamples({
-    cloudId: "site",
     issueId: "42",
-    requestTeamworkGraph: async (query, variables) => {
-      assert.match(query, /jiraWorkItemHierarchy/);
-      assert.equal(variables.workItemAri, "ari:cloud:jira:site:issue/42");
-      return {
-        data: {
-          jiraWorkItemHierarchy: {
-            edges: [
-              "site:issue/4",
-              "site:issue/4",
-              "other:issue/9",
-              "site:issue/6",
-            ].map((id) => ({ node: { id: "ari:cloud:jira:" + id } })),
-          },
-        },
-      };
-    },
+    invoke: async () => ({ status: "ok", ids: ["4", "4", "bad", "6"] }),
     requestJira: async (path) => {
       calls.push(path);
       return {
@@ -137,19 +122,102 @@ test("curated Graph traversal excludes foreign, inaccessible and duplicate issue
   s.threshold = 1500;
   assert.deepEqual(clashes(s, result.examples), []);
 });
-test("Graph errors cannot become evidence of agreement or trigger fallback reads", async () => {
-  let reads = 0;
+test("Graph denial and inaccessible Jira links do not imply agreement", async () => {
+  const calls = [];
   const result = await linkedExamples({
-    cloudId: "site",
-    issueId: "4",
-    requestTeamworkGraph: async () => ({
-      errors: [{}],
-      data: { jiraWorkItemHierarchy: { edges: [] } },
-    }),
-    requestJira: () => reads++,
+    issueId: "42",
+    invoke: async () => {
+      throw Error("denied");
+    },
+    requestJira: async (path) => {
+      calls.push(path);
+      return { ok: false };
+    },
   });
+  assert.deepEqual(calls, ["/rest/api/3/issue/42?fields=issuelinks"]);
   assert.equal(result.status, "unavailable");
-  assert.equal(reads, 0);
+});
+test("real resolver binds trusted site and issue, excludes foreign ARIs and emits only counts", async (t) => {
+  const { default: api } = await import("@forge/api");
+  const logs = [];
+  t.mock.method(console, "info", (event) => logs.push(event));
+  const requests = [];
+  t.mock.method(api, "asUser", () => ({
+    requestTeamworkGraph: async (query, variables) => {
+      requests.push({ query, variables });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            jiraWorkItemHierarchy: {
+              edges: [
+                "site:issue/42",
+                "site:issue/5",
+                "other:issue/6",
+                "site:issue/5",
+              ].map((id) => ({ node: { id: "ari:cloud:jira:" + id } })),
+              pageInfo: { hasNextPage: false },
+            },
+          },
+        }),
+      };
+    },
+  }));
+  const result = await handler({
+    call: { functionKey: "linkedIssues", payload: { issueId: "9999" } },
+    context: { cloudId: "site", extension: { issue: { id: "42" } } },
+  });
+  assert.deepEqual(result, { status: "partial", ids: ["5"] });
+  assert.deepEqual(requests[0].variables, {
+    id: "ari:cloud:jira:site:issue/42",
+  });
+  assert.match(
+    requests[0].query,
+    /jiraWorkItemHierarchy\(id: \$id, kinds: \[LINKED, BLOCKS, BLOCKED_BY\]/,
+  );
+  assert.deepEqual(logs, [{ reason: "graph_partial", status: 200, count: 1 }]);
+});
+test("Graph HTTP and GraphQL failures log only safe structural fields", async (t) => {
+  const { default: api } = await import("@forge/api");
+  const logs = [];
+  let status = 200;
+  t.mock.method(api, "asUser", () => ({
+    requestTeamworkGraph: async () => ({
+      ok: status === 200,
+      status,
+      json: async () => ({
+        errors: [
+          {
+            message: "SECRET",
+            path: ["jiraWorkItemHierarchy", "edges", 3, "SECRET"],
+            extensions: { code: status === 200 ? "FORBIDDEN" : "SECRET" },
+          },
+        ],
+      }),
+    }),
+  }));
+  for (status of [200, 403]) {
+    const result = await graphLinks(
+      { context: { cloudId: "private", extension: { issue: { id: "42" } } } },
+      (event) => logs.push(event),
+    );
+    assert.deepEqual(result, { status: "unavailable" });
+  }
+  assert.deepEqual(logs, [
+    {
+      reason: "graph_query_error",
+      status: 200,
+      code: "FORBIDDEN",
+      path: "jiraWorkItemHierarchy.edges.[].?",
+    },
+    {
+      reason: "graph_http_error",
+      status: 403,
+      code: "OTHER",
+      path: "jiraWorkItemHierarchy.edges.[].?",
+    },
+  ]);
 });
 test("Forge handlers use asUser routes for the live action contract", async (t) => {
   const { default: api } = await import("@forge/api");
@@ -178,4 +246,30 @@ test("Forge handlers use asUser routes for the live action contract", async (t) 
     "/rest/api/3/issue/CART-37/properties",
     "/rest/api/3/issue/CART-37/properties/forkspec.v1.abc",
   ]);
+});
+test("successful Graph response returns only same-site IDs and records a safe count", async (t) => {
+  const { default: api } = await import("@forge/api");
+  const logs = [];
+  t.mock.method(api, "asUser", () => ({
+    requestTeamworkGraph: async () => ({
+      status: 200,
+      ok: true,
+      json: async () => ({
+        data: {
+          jiraWorkItemHierarchy: {
+            edges: [{ node: { id: "ari:cloud:jira:site:issue/71" } }],
+            pageInfo: { hasNextPage: false },
+          },
+        },
+      }),
+    }),
+  }));
+  assert.deepEqual(
+    await graphLinks(
+      { context: { cloudId: "site", extension: { issue: { id: "3" } } } },
+      (e) => logs.push(e),
+    ),
+    { status: "ok", ids: ["71"] },
+  );
+  assert.deepEqual(logs, [{ reason: "graph_success", status: 200, count: 1 }]);
 });

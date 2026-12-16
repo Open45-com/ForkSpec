@@ -6,6 +6,9 @@ import {
   RotateCcw,
   ShoppingCart,
   GitFork,
+  Link2,
+  ChevronDown,
+  MessagesSquare,
   Search,
   Bookmark,
   Check,
@@ -46,7 +49,10 @@ const ruleText = (r, t) =>
   " · " +
   (r.membersOnly ? "Members only" : "All shoppers");
 const letter = (i) => (i ? "B" : "A");
-let store,
+let manual = false,
+  origin = "Test cart",
+  historyIssue = "",
+  store,
   records = [],
   links = { status: "loading", examples: [] },
   s,
@@ -99,34 +105,35 @@ function currentStory() {
     : store.story;
 }
 function story() {
+  if (!store.sample)
+    return `<section class="jiraStory">
+    <div class="row"><div class="key">${icon(Bookmark, 14)}${esc(store.story.key)} · Shipping check</div>
+    <button id="ask" class="primary">${icon(MessagesSquare, 16)} Ask Rovo</button></div>
+    <h1 id="summary">${esc(store.story.summary)}</h1>
+    <p id="agentStatus" role="status"></p>
+    ${historyIssue ? '<p role="alert">' + esc(historyIssue) + "</p>" : ""}
+  </section>`;
   return (
     '<section class="story"><div><div class="key">' +
     icon(Bookmark, 15) +
     esc(store.story.key) +
     " <span>/</span> " +
-    (store.sample ? "Sample Jira story" : "Jira issue") +
-    '</div><h1 id="summary">' +
+    'Sample Jira story</div><h1 id="summary">' +
     esc(currentStory().summary) +
-    "</h1><p>" +
-    (store.sample
-      ? "Does the order qualify before or after the coupon is applied?"
-      : parseThreshold(store.story.summary) === null
-        ? "Sample shipping rules and threshold. Verify relevance before saving to Jira."
-        : "Threshold suggested from the summary. Review both proposed rules.") +
-    "</p>" +
-    (store.sample
-      ? ""
-      : '<button id="ask" class="primary">Ask ForkSpec in Rovo ' +
-        icon(ArrowRight) +
-        '</button><p role="status" id="agentStatus"></p>') +
-    '</div><img src="./parcel.svg" alt=""></section>'
+    '</h1><p>Does the order qualify before or after the coupon is applied?</p></div><img src="./parcel.svg" alt=""></section>'
   );
 }
 function workspace() {
   tab("workspace");
   $("app").innerHTML =
     story() +
-    '<div class="layout"><aside class="panel"><h2>' +
+    '<div class="layout">' +
+    (store.sample
+      ? ""
+      : '<details id="cartEditor"><summary><span id="cartLine"></span><b>Edit cart ' +
+        icon(ChevronDown, 14) +
+        "</b></summary>") +
+    '<aside class="panel"><h2>' +
     icon(ShoppingCart, 20) +
     " Test cart</h2>" +
     amount("subtotal", "Cart subtotal", s.cart.subtotal) +
@@ -138,16 +145,24 @@ function workspace() {
     amount("threshold", "Free shipping threshold", s.threshold) +
     '<button class="outline" id="find">' +
     icon(Search) +
-    ' Find a counterexample</button><div role="status" id="hint"></div></aside>' +
+    " Find a counterexample</button>" +
+    (store.sample
+      ? '<div role="status" id="hint"></div></aside>'
+      : '</aside></details><div role="status" id="hint"></div>') +
     '<section class="comparison"><div class="row heading"><h2>' +
     icon(GitFork, 21) +
-    ' Compare readings</h2><span id="delta" role="status"></span></div>' +
+    (store.sample ? " Compare readings" : " Proposed rules") +
+    '</h2><span id="delta" role="status"></span></div>' +
     '<div id="cards"></div><section id="decision" class="panel"></section><section class="panel" id="links"></section></section></div>';
+  if (!store.sample && !Number.isFinite(s.threshold))
+    $("cartEditor").open = true;
   for (const key of ["subtotal", "coupon", "shipping", "threshold", "member"])
     $(key).oninput = () => {
       if (key === "threshold") s.threshold = $(key).valueAsNumber;
       else
         s.cart[key] = key === "member" ? $(key).checked : $(key).valueAsNumber;
+      if (key === "threshold") manual = true;
+      else origin = "Edited cart";
       changed();
     };
   if ($("ask"))
@@ -164,6 +179,7 @@ function workspace() {
     const hit = search(s);
     if (hit.cart) {
       s.cart = hit.cart;
+      origin = "Search result";
       choice = null;
       workspace();
     }
@@ -244,6 +260,20 @@ function edit(i) {
   );
 }
 function card(result, i, differs) {
+  if (!store.sample) {
+    const r = s.rules[i],
+      selected = choice === i;
+    return `<article class="panel reading ${i ? "b" : "a"}${selected ? " selected" : ""}">
+      <div class="row"><span class="tag"><b>${letter(i)}</b>${title(r)}</span>
+      <button class="edit" id="edit${i}" aria-label="Edit reading ${letter(i)}" title="Edit reading ${letter(i)}">${icon(SlidersHorizontal, 15)}</button></div>
+      <div class="criteria">${operator(r)} ${money(s.threshold)} · ${r.membersOnly ? "Members only" : "All shoppers"}</div>
+      <div class="outcome">${icon(result.eligible ? CircleCheck : X, 15)}${result.passes && !result.eligible ? "Member required" : money(result.basis) + (result.eligible ? " qualifies" : " falls short")}</div>
+      <div class="receipt"><div class="row">After coupon<strong>${money(result.net)}</strong></div>
+      <div class="row">Shipping<strong>${result.eligible ? "Free" : "+ " + money(result.shipping)}</strong></div>
+      <div class="row total">Total<strong>${money(result.total)}</strong></div></div>
+      <button id="choose${i}" class="choose" aria-pressed="${selected}" ${differs ? "" : "disabled"}>${selected ? icon(Check, 15) + " Selected" : "Choose"} ${letter(i)}</button>
+    </article>`;
+  }
   const r = s.rules[i],
     selected = choice === i;
   const condition =
@@ -302,13 +332,47 @@ function linkedPanel() {
     sample: "Synthetic link · local demo",
     loading: "Checking Teamwork Graph…",
     unavailable:
-      "Teamwork Graph unavailable. Linked decisions could not be checked.",
+      "Teamwork Graph and Jira links unavailable. No linked decisions checked.",
     partial: "Partial results · some links or decisions could not be checked.",
-    ok: "Teamwork Graph · visible Jira decisions",
+    ok:
+      links.source === "jira"
+        ? "Jira issue links · Graph unavailable or empty"
+        : "Teamwork Graph · visible Jira decisions",
   };
   const conflicts = clashes(s, links.examples);
+  const wasOpen = panel.querySelector("details")?.open;
+  const matches = links.examples.filter((e) => e.threshold === s.threshold);
+  const first = conflicts[0];
+  const headline = first
+    ? esc(first.issueKey) +
+      " · " +
+      money(first.expected.total) +
+      " confirmed · conflicts with " +
+      first.against.map(letter).join(" & ")
+    : links.status === "loading"
+      ? "Checking linked decisions…"
+      : links.status === "unavailable"
+        ? "Linked decisions unavailable"
+        : !links.examples.length
+          ? "No visible linked examples"
+          : !matches.length
+            ? "No linked example at this threshold"
+            : "No conflict in " + matches.length + " checked example(s)";
   panel.innerHTML =
-    '<div class="row"><strong>Linked decisions</strong><small>' +
+    "<details><summary>" +
+    icon(Link2, 16) +
+    "<span>" +
+    (links.source === "jira"
+      ? "Jira links · "
+      : links.source === "graph"
+        ? "Teamwork Graph · "
+        : "") +
+    headline +
+    (links.status === "partial" ? " · Partial" : "") +
+    (links.status === "sample" ? " · Sample" : "") +
+    "</span>" +
+    icon(ChevronDown, 16) +
+    '</summary><div class="row"><strong>Linked decisions</strong><small>' +
     notes[links.status] +
     "</small></div>" +
     (conflicts.length
@@ -351,25 +415,62 @@ function linkedPanel() {
             );
           })
           .join("")
-      : ["sample", "ok", "partial"].includes(links.status)
-        ? "<p>No conflicting example found at this threshold among the decisions checked.</p>"
-        : "");
+      : matches.length
+        ? matches
+            .map(
+              (e) =>
+                "<p>" +
+                esc(e.issueKey) +
+                " · " +
+                money(e.expected.total) +
+                " confirmed · " +
+                ruleText(e.confirmedRule, e.threshold) +
+                "</p>",
+            )
+            .join("")
+        : ["sample", "ok", "partial"].includes(links.status)
+          ? "<p>No conflicting example found at this threshold among the decisions checked.</p>"
+          : "") +
+    "</details>";
+  panel.querySelector("details").open = Boolean(wasOpen);
   conflicts.forEach(
     (e, i) =>
       ($("use" + i).onclick = () => {
         s.cart = { ...e.cart };
+        origin = e.issueKey + " cart";
         choice = null;
         workspace();
       }),
   );
 }
 function render() {
+  if ($("cartLine"))
+    $("cartLine").textContent =
+      origin +
+      " · " +
+      (Number.isFinite(s.cart.subtotal) && Number.isFinite(s.cart.coupon)
+        ? money(s.cart.subtotal) + " − " + money(s.cart.coupon)
+        : "Check amounts") +
+      " · " +
+      (s.cart.member ? "Member" : "Guest");
   let outcome;
   try {
     outcome = compare(s);
   } catch (error) {
-    $("cards").innerHTML = '<p role="alert">' + esc(error.message) + "</p>";
+    $("cards").innerHTML =
+      !store.sample && !Number.isFinite(s.threshold)
+        ? '<section class="unknown"><strong>Set the shipping minimum</strong><p>No single INR free shipping threshold found in the summary. Enter one above, or start with an editable example.</p><button class="outline" id="starter">Use ₹1,000 example</button></section>'
+        : '<p role="alert">' + esc(error.message) + "</p>";
+    if ($("starter"))
+      $("starter").onclick = () => {
+        manual = true;
+        s = sample();
+        origin = "Example cart";
+        choice = null;
+        workspace();
+      };
     $("delta").textContent = $("decision").innerHTML = "";
+    $("delta").className = "";
     $("find").disabled = true;
     $("links").innerHTML = "";
     if ($("ask")) $("ask").disabled = true;
@@ -417,6 +518,19 @@ function render() {
     ">" +
     icon(Bookmark) +
     " Save example</button>";
+  if (!store.sample) {
+    const label = manual ? "Manual threshold" : "Threshold from summary";
+    $("decision").querySelector("p").textContent =
+      label + " · " + money(s.threshold);
+    if (!differs) {
+      $("save").outerHTML =
+        '<button class="outline" id="separate">' +
+        icon(Search, 15) +
+        " Find a split</button>";
+      $("separate").onclick = () => $("find").click();
+      return;
+    }
+  }
   $("save").onclick = store.sample
     ? save
     : () => {
@@ -459,9 +573,15 @@ async function save() {
     .querySelectorAll("button,input")
     .forEach((el) => (el.disabled = true));
   try {
-    await store.save(record);
-    records.unshift(record);
-    $("count").textContent = records.length;
+    const saved = await store.save(record);
+    if (!store.sample && !saved) {
+      choice = null;
+      $("hint").textContent =
+        "Jira accepted the write, but verification failed. Reopen this issue to check Saved before retrying.";
+      return;
+    }
+    records.unshift(saved ?? record);
+    $("count").textContent = historyIssue ? "?" : records.length;
     choice = null;
     historyView(true);
   } catch (e) {
@@ -482,7 +602,13 @@ function historyView(justSaved = false) {
     ">" +
     icon(Download) +
     ' Export JSON</button></div><p id="notice">' +
-    (justSaved ? "Example saved. " : "") +
+    (justSaved
+      ? store.sample
+        ? "Example saved. "
+        : "Example saved and verified in Jira. "
+      : "") +
+    esc(historyIssue) +
+    " " +
     (store.sample
       ? "Sample data · Stored in this browser only."
       : "Confirmed examples on " + esc(store.story.key)) +
@@ -524,11 +650,15 @@ function historyView(justSaved = false) {
             );
           })
           .join("")
-      : '<p class="panel empty">Choose a reading in the workspace to save your first example.</p>');
+      : historyIssue
+        ? ""
+        : '<p class="panel empty">Choose a reading in the workspace to save your first example.</p>');
   records.forEach(
     (r, i) =>
       ($("replay" + i).onclick = () => {
         s = structuredClone(r.scenario);
+        manual = true;
+        origin = "Saved cart";
         choice = null;
         workspace();
       }),
@@ -554,15 +684,26 @@ async function openStore(useSample) {
     store = useSample
       ? localStore
       : await jiraStore(await import("@forge/bridge"));
-    records = await store.list();
+    document.body.classList.toggle("jira", !useSample);
+    $("workspace").textContent = useSample ? "Workspace" : "Compare";
+    $("saved").firstChild.textContent = useSample
+      ? "Saved examples "
+      : "Saved ";
+    historyIssue = "";
+    records = await store.list().catch((error) => {
+      if (useSample) throw error;
+      historyIssue =
+        "Saved decisions unavailable. Check Jira access before saving.";
+      return [];
+    });
     links = { status: "loading", examples: [] };
     const active = store;
     Promise.resolve(active.links()).then((result) => {
       if (store !== active) return;
       links = result;
-      if ($("find") && !$("find").disabled) linkedPanel();
+      if ($("find") && $("choose0")) linkedPanel();
     });
-    $("count").textContent = records.length;
+    $("count").textContent = historyIssue ? "?" : records.length;
     $("badge").innerHTML = useSample
       ? icon(FlaskConical, 15) + " Sample mode"
       : "Jira";
@@ -579,9 +720,12 @@ async function openStore(useSample) {
     $("switch").textContent = useSample ? "Open Jira issue" : "Try sample";
     $("switch").onclick = () => openStore(!useSample);
     s = sample();
+    manual = false;
+    origin = "Test cart";
     choice = null;
     const threshold = parseThreshold(store.story.summary);
     if (threshold !== null) s.threshold = threshold;
+    else if (!useSample) s.threshold = NaN;
     $("workspace").onclick = workspace;
     $("saved").onclick = () => historyView();
     document

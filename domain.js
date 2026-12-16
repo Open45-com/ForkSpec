@@ -124,11 +124,15 @@ export function verified(record, key) {
 }
 
 export function parseThreshold(text) {
-  const amounts = [
-    ...text.matchAll(/(?:₹|INR\s*|Rs\.?\s*)\s*(\d[\d,]*)(?![\d,]|\.\d)/gi),
-  ];
-  if (!/free (?:shipping|delivery)/i.test(text) || amounts.length !== 1)
+  if (typeof text !== "string" || !/\bfree (?:shipping|delivery)\b/i.test(text))
     return null;
-  const value = Number(amounts[0][1].replaceAll(",", ""));
-  return value <= 999999 ? value : null;
+  const amounts = [
+    ...text.matchAll(/(?:₹|\bINR\b|\bRs\.?)\s*(\d[\d,]*(?:\.\d+)?)/gi),
+  ];
+  if (amounts.length !== 1) return null;
+  const digits = amounts[0][1].replace(/,$/, "");
+  if (!/^(?:\d{1,6}|\d{1,3},\d{3}|\d,\d{2},\d{3})$/.test(digits)) return null;
+  if (/^[a-z%]/i.test(text.slice(amounts[0].index + amounts[0][0].length)))
+    return null;
+  return Number(digits.replaceAll(",", ""));
 }

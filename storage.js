@@ -27,14 +27,8 @@ export const localStore = {
   },
 };
 
-export async function jiraStore({
-  view,
-  requestJira,
-  requestTeamworkGraph,
-  rovo,
-}) {
+export async function jiraStore({ view, requestJira, invoke, rovo }) {
   const {
-    cloudId,
     extension: { issue },
   } = await view.getContext();
   const path = "/rest/api/3/issue/" + encodeURIComponent(issue.id);
@@ -54,9 +48,8 @@ export async function jiraStore({
     story: { source: "jira", key, summary: fields.summary },
     links: () =>
       linkedExamples({
-        cloudId,
         issueId: issue.id,
-        requestTeamworkGraph,
+        invoke,
         requestJira,
       }),
     ask: (scenario, links) => rovo.open(agentRequest(key, scenario, links)),
@@ -76,11 +69,38 @@ export async function jiraStore({
       );
     },
     async save(record) {
-      await call("/properties/" + prefix + record.id, {
+      const path = "/properties/" + prefix + record.id;
+      await call(path, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(record),
       });
+      // A successful write can be followed by a failed read. Never retry that PUT automatically.
+      try {
+        const { value } = await call(path);
+        const readback = verified(value, key);
+        if (
+          !readback ||
+          readback.story.source !== "jira" ||
+          readback.id !== record.id ||
+          readback.savedAt !== record.savedAt ||
+          readback.choice !== record.choice ||
+          readback.story.summary !== record.story.summary ||
+          readback.scenario.threshold !== record.scenario.threshold ||
+          !Object.entries(record.scenario.cart).every(
+            ([k, v]) => readback.scenario.cart[k] === v,
+          ) ||
+          !record.scenario.rules.every((rule, i) =>
+            Object.entries(rule).every(
+              ([k, v]) => readback.scenario.rules[i][k] === v,
+            ),
+          )
+        )
+          throw Error();
+        return readback;
+      } catch {
+        return null;
+      }
     },
   };
 }

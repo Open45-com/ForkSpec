@@ -33,3 +33,22 @@ Designed for software teams working on free shipping in whole Indian rupees. Jir
 - [ ] Capture actual Jira screenshots showing side-by-side receipts, a linked conflict and a saved example. Include real agent and MCP footage with synthetic issues. Check branding rights and remove site/user identifiers.
 - [ ] Central owner to verify production build, install and upgrade behavior, scope justifications, Rovo access, Graph availability and compatibility with Marketplace requirements. Complete the [listing workflow](https://developer.atlassian.com/platform/marketplace/onboarding-hub/launch/create-your-marketplace-listing-and-link-your-forge-app/) only after authorization.
 - [ ] Record the listing URL or review ticket, judge install link, corresponding app IDs and tested commit privately. Verify all live bonus evidence against the current rules before submitting.
+
+## Review against the five equally weighted judging criteria
+
+| Criterion | What a judge can check | Remaining evidence |
+| --- | --- | --- |
+| Technological implementation | Change the coupon, generate a counterexample, confirm it, reopen and retrieve the recorded total through MCP. | Show the actual installation, actions and readback with a second user. |
+| Design | Both receipts, choice and evidence fit a 490px local panel. The issue action avoids searching below attachments. | Check actual host clipping, long summaries and Rovo sidebar visibility. |
+| Potential impact | A PM resolves a specific ₹50 checkout discrepancy before implementation. Developers receive the decision as regression data. | Demonstrate on an unfamiliar story. Do not extrapolate revenue or time savings. |
+| Innovation and idea | Search finds a concrete distinguishing input. Replay exposes a contradiction on the same linked cart even if the open cart agrees. | Show a true convergence control and a verified Graph source. |
+| Presentation | Start from the issue, show the price gap, ask Rovo, then confirm and replay. | Record the live end-to-end run and prepare the public video under five minutes. |
+
+## Bonus evidence and listing assets
+
+- **Best Agents.** Show the installed rovo:agent calling both read actions with an unseen cart. A prefilled sidebar alone does not demonstrate a tool invocation.
+- **Atlassian MCP.** Show confirmed-examples discovered through rovo:mcp on Atlassian's server. Include one allowed and one denied read. The optional local stdio server cannot prove this bonus.
+- **Teamwork Graph.** Show a positive graph_success count and the Teamwork Graph source label together with a replayable linked decision. Jira fallback is useful to customers but insufficient proof.
+- **Marketplace.** Capture the review ticket or published listing after authorized submission. This private draft alone does not qualify.
+
+Suggested screenshot captions are “See where the same coupon changes delivery costs”, “Check a proposed rule against an earlier Jira decision” and “Give engineering a confirmed checkout example”. Use real tenant screenshots with synthetic stories. Include the issue action and in-panel Ask Rovo entry, and describe the explicit manual setup for unrecognized summaries.

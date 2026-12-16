@@ -75,13 +75,24 @@ modules:
           type: string
           required: false
   function:
+    - key: linked-issues
+      handler: graph.handler
     - key: examples
       handler: index.examples
     - key: compare
       handler: index.compareShipping
+  jira:issueAction:
+    - key: forkspec-compare
+      resource: panel
+      resolver:
+        function: linked-issues
+      title: Compare shipping with ForkSpec
+      viewportSize: large
   jira:issuePanel:
     - key: forkspec-panel
       resource: panel
+      resolver:
+        function: linked-issues
       title: ForkSpec
       icon: resource:panel;mark.svg
 resources:

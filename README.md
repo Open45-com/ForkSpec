@@ -6,7 +6,7 @@ Codegeist 2026 · Software Teams · Jira Forge Custom UI
 
 ## Primary demo in Jira Cloud
 
-Open an editable Jira work item, select **Apps → ForkSpec**, then **Ask ForkSpec in Rovo**. The production build reads the active issue and opens ForkSpec Decision Guide with the current rules and cart. Linked decisions use Teamwork Graph. The PM explicitly confirms each Jira write. The Forge MCP action reads confirmed cases as the caller.
+Open an editable Jira work item, select **••• → Compare shipping with ForkSpec** or **Apps → ForkSpec**, then **Ask Rovo**. The production build reads the active issue and opens ForkSpec Decision Guide with the current rules and cart. Linked decisions use Teamwork Graph with a labeled Jira issue-link fallback. The PM explicitly confirms each Jira write. The Forge MCP action reads confirmed cases as the caller.
 
 See [Jira setup, live prompt and proof checklist](JIRA-DEMO.md) and [Marketplace draft and distribution constraints](MARKETPLACE.md). Live tenant verification and all release actions remain with central setup.
 
@@ -43,7 +43,7 @@ The Node suite covers the sample, invalid values, maximums, unseen amounts, a se
 
 ## Decision model
 
-The two proposals come from a fixed shipping template. The Jira summary parser suggests a threshold for a single explicit INR amount with “free shipping” or “free delivery”. Other summaries prompt manual review of the sample threshold. This is a shipping-specific editor. It does not infer arbitrary business logic, read descriptions or resolve contradictions in prose.
+The two proposals come from a fixed shipping template. The Jira summary parser suggests a threshold for a single explicit INR amount with “free shipping” or “free delivery”. Other summaries require an explicit threshold or starting example before comparison. This is a shipping-specific editor. It does not infer arbitrary business logic, read descriptions or resolve contradictions in prose.
 
 Amounts are whole rupees from 0 through 999,999. Coupon cannot exceed subtotal. Both readings use the same discounted cart for payment. Each rule independently selects the eligibility basis, inclusive or strict comparison and membership restriction. A waived zero fee can change eligibility without changing price.
 
@@ -53,9 +53,9 @@ Saved examples are independent history snapshots, so conflicting decisions can c
 
 ## Jira integration and remaining release work
 
-The [issue panel](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/) uses [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/) as the current user. It reads the issue summary and stores each decision under a separate [issue property](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-properties/) named `forkspec.v1.<uuid>`. Only a successful PUT adds a saved row. **Try sample** switches to local data. No Jira property is changed by sample reset.
+The [issue panel](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/) uses [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/) as the current user. It reads the issue summary and stores each decision under a separate [issue property](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-properties/) named `forkspec.v1.<uuid>`. The panel checks a successful PUT by reading the same property back before claiming verification. **Try sample** switches to local data. No Jira property is changed by sample reset.
 
-The template and mocked REST contract have been checked locally. Live installation, iframe behavior, permissions and persistence need a real tenant. Issue properties are visible and editable to appropriately authorized callers. Never store secrets. History loads one read per property, filters by current issue key and does not migrate records across issue renames. Snapshot confirmation is not a signed approval.
+The template and mocked REST contract have been checked locally. The latest action, permissions, Rovo launch, Graph result and persistence need central retesting in Jira. Issue properties are visible and editable to appropriately authorized callers. Never store secrets. History loads one read per property, filters by current issue key and does not migrate records across issue renames. Snapshot confirmation is not a signed approval.
 
 The [Codegeist rules](https://codegeist2026.devpost.com/rules) require a working Forge app, a judge installation link and setup instructions, and a public YouTube demonstration. Keep the demo under five minutes. [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) and submission remain separate release steps.
 

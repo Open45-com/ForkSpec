@@ -1,73 +1,70 @@
 import { compare, confirm, sample } from "./domain.js";
 import { readExamples, validKey } from "./src/actions.js";
 
-export const hierarchy = `query ForkSpec_linkedDecisions($workItemAri: ID!) {
-  jiraWorkItemHierarchy(id: $workItemAri, kinds: [LINKED, BLOCKS, BLOCKED_BY], first: 5) {
-    edges { node { ... on JiraWorkItem { id } } }
-    pageInfo { hasNextPage }
-  }
-}`;
-
-export async function linkedExamples({
-  cloudId,
-  issueId,
-  requestTeamworkGraph,
-  requestJira,
-}) {
+export async function linkedExamples({ issueId, invoke, requestJira }) {
   const unavailable = { status: "unavailable", examples: [] };
-  if (!cloudId || !issueId) return unavailable;
-  const prefix = "ari:cloud:jira:" + cloudId + ":issue/";
+  if (!/^\d+$/.test(issueId)) return unavailable;
+  let graph;
   try {
-    const response = await requestTeamworkGraph(hierarchy, {
-      workItemAri: prefix + issueId,
-    });
-    const connection = response.data?.jiraWorkItemHierarchy;
-    if (response.errors?.length || !Array.isArray(connection?.edges))
-      return unavailable;
-    let partial = Boolean(
-      connection.pageInfo?.hasNextPage || connection.edges.length > 5,
-    );
-    const seen = new Set([String(issueId)]),
-      examples = [];
-    for (const edge of connection.edges.slice(0, 5)) {
-      const ari = edge?.node?.id;
-      if (
-        typeof ari !== "string" ||
-        !ari.startsWith(prefix) ||
-        !/^\d+$/.test(ari.slice(prefix.length))
-      ) {
-        partial = true;
-        continue;
-      }
-      const id = ari.slice(prefix.length);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      try {
-        const get = async (path) => {
-          const res = await requestJira("/rest/api/3/issue/" + id + path);
-          if (!res.ok) throw Error("Unavailable");
-          return res.json();
-        };
-        const issue = await get("?fields=summary");
-        const result = await readExamples(
-          issue.key,
-          {
-            issue: () => issue,
-            keys: () => get("/properties"),
-            property: (_, key) => get("/properties/" + encodeURIComponent(key)),
-          },
-          5,
-        );
-        if (result.status !== "ok") partial = true;
-        examples.push(...(result.examples ?? []));
-      } catch {
-        partial = true;
-      }
-    }
-    return { status: partial ? "partial" : "ok", examples };
+    graph = await invoke("linkedIssues");
   } catch {
-    return unavailable;
+    graph = null;
   }
+  let source = "graph",
+    ids = graph?.ids,
+    partial = graph?.status === "partial";
+  if (
+    !Array.isArray(ids) ||
+    ids.length === 0 ||
+    graph.status === "unavailable"
+  ) {
+    // An empty index may lag behind a new Jira link. Never elevate or query another site.
+    try {
+      const response = await requestJira(
+        "/rest/api/3/issue/" + issueId + "?fields=issuelinks",
+      );
+      if (!response.ok) return unavailable;
+      const links = (await response.json())?.fields?.issuelinks;
+      if (!Array.isArray(links)) return unavailable;
+      source = "jira";
+      ids = links.map((link) => (link.inwardIssue ?? link.outwardIssue)?.id);
+      partial = ids.length > 5;
+    } catch {
+      return unavailable;
+    }
+  }
+  const seen = new Set([String(issueId)]),
+    examples = [];
+  for (const id of ids.slice(0, 5)) {
+    if (typeof id !== "string" || !/^\d+$/.test(id)) {
+      partial = true;
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    try {
+      const get = async (path) => {
+        const res = await requestJira("/rest/api/3/issue/" + id + path);
+        if (!res.ok) throw Error("Unavailable");
+        return res.json();
+      };
+      const issue = await get("?fields=summary");
+      const result = await readExamples(
+        issue.key,
+        {
+          issue: () => issue,
+          keys: () => get("/properties"),
+          property: (_, key) => get("/properties/" + encodeURIComponent(key)),
+        },
+        5,
+      );
+      if (result.status !== "ok") partial = true;
+      examples.push(...(result.examples ?? []));
+    } catch {
+      partial = true;
+    }
+  }
+  return { source, status: partial ? "partial" : "ok", examples };
 }
 
 export function sampleLinks() {

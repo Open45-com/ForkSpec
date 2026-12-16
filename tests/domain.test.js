@@ -206,3 +206,17 @@ test("Jira successful save and reload preserve the exact regression", async () =
   await store.save(r);
   assert.deepEqual(await store.list(), [r]);
 });
+test("summary parser rejects malformed amounts and never picks between two prices", () => {
+  for (const text of [
+    null,
+    "Free shipping at ₹10,00",
+    "Free delivery over ₹1k",
+    "Free shipping from ₹12.50 and INR 1000",
+    "Free shipping ₹1,000,000",
+  ])
+    assert.equal(parseThreshold(text), null);
+  assert.equal(
+    parseThreshold("Free shipping from ₹1,23,456, members only"),
+    123456,
+  );
+});
