@@ -20,11 +20,11 @@ Opening on price edits risks a calculator demo. Start with the broken promise. M
 | 36–49 | In the issue panel click **Ask Rovo**. Show the actual Decision Guide response checking SHOP-2. “Rovo explains the evidence. The PM chooses the policy.” |
 | 49–59 | Cut to an unrelated issue. Show **Set the shipping minimum**. No receipts or inferred policy. Leave without saving. |
 | 59–73 | On SHOP-43 show the ₹1,999 threshold with the original cart. Click **Find a split**. The new ₹1,999 cart produces ₹1,799 versus ₹1,849. |
-| 73–90 | Show the verified save if recorded. Reopen **Saved → Replay in workspace**. “Engineering now has an input and an expected result.” |
+| 73–90 | Show the verified save if recorded and **Saved → Export JSON**. Cut to the labeled local SHOP-142 fixture. Run both adapters on it. “The wrong checkout charges ₹50 extra and fails the test.” |
 
 ## Evidence and implementation
 
-The live tester reported **A breaks 0/3, B breaks 1/3** on SHOP-1 in 2.2.0. Earlier live checks returned three Graph links, verified SHOP-2 through Rovo, and verified a saved example on SHOP-43. The unrelated-story control passed locally with “Update profile settings.” These are synthetic cases.
+The live tester reported **A breaks 0/3, B breaks 1/3** on SHOP-1 in 2.2.0. Earlier live checks returned three Graph links, verified SHOP-2 through Rovo, and verified a saved example on SHOP-43. The unrelated-story control passed locally with “Update profile settings.” These are synthetic cases. The [optional Node check](README.md#run-a-saved-decision-against-checkout) caught the wrong shipping policy locally on a sample export. The two adapters illustrate a developer handoff. Neither represents a production checkout.
 
 Forge tests discount timing, threshold inclusivity and membership across up to 49 whole-INR carts. An independent check covered 448 rule-pair and threshold combinations. Replay preserves each saved cart and excludes different thresholds. A break means eligibility changes, even at zero shipping cost. History tests compatibility, never correctness. Jira saves require confirmation and a matching property readback.
 

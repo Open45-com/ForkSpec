@@ -1,0 +1,43 @@
+[
+  {
+    "version": 1,
+    "status": "confirmed",
+    "story": {
+      "key": "SHOP-142",
+      "source": "sample",
+      "summary": "Free shipping on orders of ₹1,000 or more"
+    },
+    "scenario": {
+      "threshold": 1000,
+      "cart": {
+        "subtotal": 1100,
+        "coupon": 200,
+        "shipping": 50,
+        "member": false
+      },
+      "rules": [
+        {
+          "timing": "before",
+          "inclusive": true,
+          "membersOnly": false
+        },
+        {
+          "timing": "after",
+          "inclusive": true,
+          "membersOnly": false
+        }
+      ]
+    },
+    "choice": 0,
+    "expected": {
+      "basis": 1100,
+      "passes": true,
+      "eligible": true,
+      "net": 900,
+      "shipping": 0,
+      "total": 900
+    },
+    "id": "68d36014-365d-4f37-b3a7-a7c9a2a1405a",
+    "savedAt": "2026-12-16T00:00:00.000Z"
+  }
+]

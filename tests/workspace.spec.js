@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { runExport } from "../regression/runner.js";
+import { beforeDiscount, afterDiscount } from "../regression/adapters.js";
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -11,7 +13,11 @@ test("decide, save, export, reopen, replay and safely reset", async ({
   await expect(page.locator(".record")).toContainText("Total ₹950");
   const download = page.waitForEvent("download");
   await page.locator("#download").click();
-  const stream = await (await download).createReadStream();
+  const exported = await download;
+  const path = await exported.path();
+  expect(await runExport(path, afterDiscount, () => {})).toBe(0);
+  expect(await runExport(path, beforeDiscount, () => {})).toBe(1);
+  const stream = await exported.createReadStream();
   let body = "";
   for await (const chunk of stream) body += chunk;
   expect(JSON.parse(body)[0].expected.total).toBe(950);

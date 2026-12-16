@@ -59,6 +59,39 @@ The template and mocked REST contract have been checked locally. The latest acti
 
 The [Codegeist rules](https://codegeist2026.devpost.com/rules) require a working Forge app, a judge installation link and setup instructions, and a public YouTube demonstration. Keep the demo under five minutes. [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) and submission remain separate release steps.
 
+## Run a saved decision against checkout
+
+From the repository root, use Node 22.14+ alone. No npm install or Jira login is needed for this test. The synthetic fixture confirms **before discount**. Both illustrative adapters implement inclusive thresholds for all shoppers independently of ForkSpec's evaluator.
+
+```powershell
+node regression/demo.js before regression/confirmed.json
+node regression/demo.js after regression/confirmed.json
+```
+
+The first command exits 0. The second intentionally exits 1.
+
+```text
+PASS SHOP-142 #1
+FAIL SHOP-142 #1 — eligible expected true, got false | shipping expected 0, got 50 | total expected 900, got 950
+```
+
+For your own checkout, open **Saved → Export JSON** and keep the file under the ignored exports directory. In a trusted Node test harness at the repository root, import your own checkout implementation directly. Adapt its arguments and return fields if necessary.
+
+```js
+import { runExport } from "./regression/runner.js";
+import { checkout } from "./my-checkout.js";
+
+process.exitCode = await runExport("./exports/forkspec-SHOP-142.json", checkout);
+```
+
+The function receives `{ threshold, cart: { subtotal, coupon, shipping, member } }`. Amounts are whole INR, input shipping is the standard fee and member is boolean. Return `{ eligible, shipping, total }` synchronously or via a promise. Output shipping is the fee charged. The runner withholds the confirmed rule and expected receipt from checkout.
+
+The runner validates every version 1 row before calling checkout. It rejects empty arrays, unknown fields, unconfirmed rows and inconsistent calculations. It treats text as data and never loads code from the export. Each saved decision is tested, including contradictory history. The demo exits 2 for invalid input or usage. The library throws on invalid files and returns 1 for mismatches or checkout exceptions. A consistent export is not a signed approval.
+
+**Read-only MCP consumers** can use the same checkout contract. From each Atlassian `confirmed-examples` result in `examples`, or each offline `get_confirmed_examples` array item, pass only `{threshold, cart}` and compare the three outputs against `expected`. Treat unavailable, partial or empty results as incomplete evidence. The CLI accepts full UI exports only.
+
+**Evidence.** Local tests exercise both the checked-in fixture and a browser download confirming the opposite policy. The hosted browser tests simulate Jira. Central testing separately verified a live save and readback on SHOP-43. No production checkout or live MCP server was used for the runner tests.
+
 ## Optional offline MCP handoff
 
 Export JSON from Saved examples. Configure an MCP stdio client to launch Node with the absolute path to mcp.js followed by the absolute path to that one JSON file. For example, from the repository root run the following command after placing the export in the ignored exports directory.
