@@ -26,6 +26,14 @@ The app tests free shipping only. A deterministic parser looks for one INR amoun
 4. Check action invocations. The receipts should show ₹900 and ₹950. From **Edit cart** set coupon to zero. Both totals become ₹1,100. Use **Find a split** to generate a separating witness. Test another minimum such as ₹2,345 or edit the right rule to require membership. Restore the opening values before recording a decision.
 5. Choose B, review any linked warning and cancel once. On a disposable test issue, confirm. The app reads back the exact property before reporting verification. Reopen **Saved**, replay the record and verify it from a second authorized user. If verification fails after a successful PUT, check history before retrying. Rovo has no write action.
 
+## Show the regression risk
+
+On SHOP-1, expand **Prior decisions**. The two counts compare both proposals against the same denominator of visible, verified examples on this issue and linked issues. A different threshold excludes an example entirely. Each example keeps its saved membership, coupon, subtotal and fee. A changed eligibility decision counts even when both totals are equal. The counts describe compatibility with history. The PM decides which rule should apply.
+
+Choose B. Look for the warning on the decision and the highlighted failing cart before opening the save dialog. Verify SHOP-2 in the expanded list. If several records fail, the compact line shows one example. Set the open coupon to zero, then **Replay** a failure. The receipts should diverge again using the saved inputs and today's proposed rules. On a clean issue with no comparable records, there should be no pass scores.
+
+The central owner reported Graph count 3 and a Rovo check of SHOP-2 from SHOP-1, plus a successful split and Jira readback on SHOP-43, on the previous 2.1.0 deployment. Retest this revision separately. SHOP-43 previously displayed Jira links because the empty Graph result triggered a second lookup that replaced its label. It now retains **Teamwork Graph · 0 links**. If the second lookup returns links it appends **Jira links used**. Partial means coverage is incomplete.
+
 ## Atlassian MCP smoke test
 
 The [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/) describes the Connected apps tool picker and third-party client consent. After installation, use **Rovo Studio → Agents → Create agent → Tools → Add tools → Connected apps → ForkSpec → Get confirmed shipping examples** or the authorized Atlassian MCP client for this app. Verify tool discovery and an actual invocation with `{"issueKey":"SHOP-1"}` using the real saved key. Expect INR, a confirmed after-discount rule, ₹50 shipping and ₹950 total. Changing a draft must leave this output unchanged.

@@ -1,4 +1,4 @@
-import { clashes } from "./linked.js";
+import { testProposals } from "./linked.js";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -6,7 +6,7 @@ import {
   RotateCcw,
   ShoppingCart,
   GitFork,
-  Link2,
+  ListChecks,
   ChevronDown,
   MessagesSquare,
   Search,
@@ -108,7 +108,7 @@ function story() {
   if (!store.sample)
     return `<section class="jiraStory">
     <div class="row"><div class="key">${icon(Bookmark, 14)}${esc(store.story.key)} · Shipping check</div>
-    <button id="ask" class="primary">${icon(MessagesSquare, 16)} Ask Rovo</button></div>
+    <button id="ask" class="primary" title="Open ForkSpec Decision Guide in Rovo">${icon(MessagesSquare, 16)} Ask Rovo</button></div>
     <h1 id="summary">${esc(store.story.summary)}</h1>
     <p id="agentStatus" role="status"></p>
     ${historyIssue ? '<p role="alert">' + esc(historyIssue) + "</p>" : ""}
@@ -153,7 +153,7 @@ function workspace() {
     icon(GitFork, 21) +
     (store.sample ? " Compare readings" : " Proposed rules") +
     '</h2><span id="delta" role="status"></span></div>' +
-    '<div id="cards"></div><section id="decision" class="panel"></section><section class="panel" id="links"></section></section></div>';
+    '<div id="cards"></div><section class="panel" id="links" aria-label="Prior decision tests"></section><section id="decision" class="panel"></section></section></div>';
   if (!store.sample && !Number.isFinite(s.threshold))
     $("cartEditor").open = true;
   for (const key of ["subtotal", "coupon", "shipping", "threshold", "member"])
@@ -265,7 +265,7 @@ function card(result, i, differs) {
       selected = choice === i;
     return `<article class="panel reading ${i ? "b" : "a"}${selected ? " selected" : ""}">
       <div class="row"><span class="tag"><b>${letter(i)}</b>${title(r)}</span>
-      <button class="edit" id="edit${i}" aria-label="Edit reading ${letter(i)}" title="Edit reading ${letter(i)}">${icon(SlidersHorizontal, 15)}</button></div>
+      <button class="edit" id="edit${i}" aria-label="Edit reading ${letter(i)}" title="Edit reading ${letter(i)}"><span>Edit</span>${icon(SlidersHorizontal, 13)}</button></div>
       <div class="criteria">${operator(r)} ${money(s.threshold)} · ${r.membersOnly ? "Members only" : "All shoppers"}</div>
       <div class="outcome">${icon(result.eligible ? CircleCheck : X, 15)}${result.passes && !result.eligible ? "Member required" : money(result.basis) + (result.eligible ? " qualifies" : " falls short")}</div>
       <div class="receipt"><div class="row">After coupon<strong>${money(result.net)}</strong></div>
@@ -325,123 +325,103 @@ function card(result, i, differs) {
     "</button></article>"
   );
 }
+function evidenceSource() {
+  if (links.status === "sample") return "Sample links";
+  if (links.status === "loading") return "Checking links…";
+  if (links.status === "unavailable") return "Links unavailable";
+  const source = links.graphEmpty
+    ? "Teamwork Graph · 0 links" +
+      (links.source === "jira" ? " · Jira links used" : "")
+    : links.source === "jira"
+      ? "Jira links · Graph unavailable"
+      : "Teamwork Graph";
+  return source + (links.status === "partial" ? " · Partial" : "");
+}
+
 function linkedPanel() {
   const panel = $("links");
   if (!panel) return;
-  const notes = {
-    sample: "Synthetic link · local demo",
-    loading: "Checking Teamwork Graph…",
-    unavailable:
-      "Teamwork Graph and Jira links unavailable. No linked decisions checked.",
-    partial: "Partial results · some links or decisions could not be checked.",
-    ok:
-      links.source === "jira"
-        ? "Jira issue links · Graph unavailable or empty"
-        : "Teamwork Graph · visible Jira decisions",
-  };
-  const conflicts = clashes(s, links.examples);
-  const wasOpen = panel.querySelector("details")?.open;
-  const matches = links.examples.filter((e) => e.threshold === s.threshold);
-  const first = conflicts[0];
-  const headline = first
-    ? esc(first.issueKey) +
-      " · " +
-      money(first.expected.total) +
-      " confirmed · conflicts with " +
-      first.against.map(letter).join(" & ")
-    : links.status === "loading"
-      ? "Checking linked decisions…"
-      : links.status === "unavailable"
-        ? "Linked decisions unavailable"
-        : !links.examples.length
-          ? "No visible linked examples"
-          : !matches.length
-            ? "No linked example at this threshold"
-            : "No conflict in " + matches.length + " checked example(s)";
-  panel.innerHTML =
-    "<details><summary>" +
-    icon(Link2, 16) +
-    "<span>" +
-    (links.source === "jira"
-      ? "Jira links · "
-      : links.source === "graph"
-        ? "Teamwork Graph · "
-        : "") +
-    headline +
-    (links.status === "partial" ? " · Partial" : "") +
-    (links.status === "sample" ? " · Sample" : "") +
-    "</span>" +
-    icon(ChevronDown, 16) +
-    '</summary><div class="row"><strong>Linked decisions</strong><small>' +
-    notes[links.status] +
-    "</small></div>" +
-    (conflicts.length
-      ? conflicts
-          .map((e, i) => {
-            const c = e.cart;
-            return (
-              '<div class="clash"><p><b>' +
-              esc(e.issueKey) +
-              "</b> confirmed " +
-              money(e.expected.total) +
-              " (" +
-              (e.expected.eligible ? "eligible" : "ineligible") +
-              ") for a " +
-              money(c.subtotal) +
-              " cart with " +
-              money(c.coupon) +
-              " off, " +
-              money(c.shipping) +
-              " shipping · " +
-              (c.member ? "Member" : "Guest") +
-              ".</p><p>On that cart, " +
-              e.against
-                .map(
-                  (j) =>
-                    "reading " +
-                    letter(j) +
-                    " gives " +
-                    money(e.results[j].total) +
-                    " (" +
-                    (e.results[j].eligible ? "eligible" : "ineligible") +
-                    ")",
-                )
-                .join(" and ") +
-              '.</p><button class="edit" id="use' +
-              i +
-              '">Try linked cart ' +
-              icon(ArrowRight) +
-              "</button></div>"
-            );
-          })
-          .join("")
-      : matches.length
-        ? matches
-            .map(
-              (e) =>
-                "<p>" +
-                esc(e.issueKey) +
-                " · " +
-                money(e.expected.total) +
-                " confirmed · " +
-                ruleText(e.confirmedRule, e.threshold) +
-                "</p>",
-            )
-            .join("")
-        : ["sample", "ok", "partial"].includes(links.status)
-          ? "<p>No conflicting example found at this threshold among the decisions checked.</p>"
-          : "") +
-    "</details>";
-  panel.querySelector("details").open = Boolean(wasOpen);
-  conflicts.forEach(
-    (e, i) =>
-      ($("use" + i).onclick = () => {
-        s.cart = { ...e.cart };
-        origin = e.issueKey + " cart";
-        choice = null;
-        workspace();
-      }),
+  const { cases, excluded, broken, failures } = testProposals(
+    s,
+    records,
+    links.examples,
   );
+  const wasOpen = panel.querySelector("details")?.open;
+  const focus =
+    choice === null
+      ? failures[0]
+      : (failures.find((e) => e.against.includes(choice)) ?? failures[0]);
+  const current = cases.filter((e) => e.current).length;
+  const selectedRisk = choice !== null && broken[choice] > 0;
+  panel.classList.toggle("risk", selectedRisk);
+  const breakdown = cases.length
+    ? broken
+        .map(
+          (n, i) =>
+            `<span class="score ${n ? "broken" : ""}">${letter(i)} breaks ${n}/${cases.length}</span>`,
+        )
+        .join("")
+    : "";
+  function outcomeText(r, e) {
+    return (
+      money(r.total) +
+      (e.expected.total === e.results[e.against[0]]?.total
+        ? r.eligible
+          ? " eligible"
+          : " ineligible"
+        : "")
+    );
+  }
+  function conflict(e) {
+    const i = e.against.includes(choice) ? choice : e.against[0];
+    return `<b>${esc(e.issueKey)}</b> expected ${outcomeText(e.expected, e)} · ${letter(i)} gives ${outcomeText(e.results[i], e)}`;
+  }
+  const headline = cases.length
+    ? "Prior decisions"
+    : links.status === "loading"
+      ? "Checking decisions…"
+      : "No comparable examples";
+  const label = historyIssue ? "History unavailable · " : "";
+  panel.innerHTML = `<details>
+    <summary aria-label="Review prior decision tests. ${headline}${cases.length ? `. A breaks ${broken[0]} of ${cases.length}. B breaks ${broken[1]} of ${cases.length}.` : ""}" title="Review tested carts and sources">${icon(ListChecks, 16)}
+      <strong>${headline}</strong>${breakdown}${icon(ChevronDown, 16)}</summary>
+    <p>${current} on this issue · ${cases.length - current} linked · ${excluded} excluded for a different threshold.</p>
+    <p>Each proposal runs on the saved cart. A break means shipping eligibility changed. Past decisions do not determine which rule is correct.</p>
+    ${cases
+      .map(
+        (
+          e,
+          i,
+        ) => `<div class="clash"><strong>${esc(e.issueKey)} · ${e.current ? "This issue" : "Linked"} · ${e.cart.member ? "Member" : "Guest"}</strong>
+      <p>${money(e.cart.subtotal)} − ${money(e.cart.coupon)} coupon · ${money(e.cart.shipping)} shipping fee</p>
+      <p>${ruleText(e.confirmedRule, e.threshold)} · Expected ${money(e.expected.total)} (${e.expected.eligible ? "eligible" : "ineligible"})</p>
+      <p>${e.results.map((r, j) => letter(j) + " " + money(r.total) + (e.against.includes(j) ? " breaks" : " matches")).join(" · ")}</p>
+      <button class="edit" id="use${i}" aria-label="Replay ${esc(e.issueKey)} cart ${i + 1}">Replay cart ${icon(ArrowRight, 14)}</button></div>`,
+      )
+      .join("")}
+    </details>
+    ${focus ? `<div class="row witness"><span>${conflict(focus)}</span><button id="witness" aria-label="Replay failure from ${esc(focus.issueKey)}">Replay ${icon(ArrowRight, 13)}</button></div>` : ""}
+    <div class="source">${label}${evidenceSource()}${excluded ? " · " + excluded + " excluded by threshold" : ""}</div>`;
+  panel.querySelector("details").open = Boolean(wasOpen);
+  function replay(e) {
+    s.cart = { ...e.cart };
+    origin = e.issueKey + " cart";
+    choice = null;
+    workspace();
+    $("cartEditor")?.querySelector("summary").focus();
+  }
+  if (focus) $("witness").onclick = () => replay(focus);
+  cases.forEach((e, i) => ($("use" + i).onclick = () => replay(e)));
+  const message = $("riskMessage");
+  if (message)
+    message.textContent = selectedRisk
+      ? letter(choice) +
+        " breaks " +
+        broken[choice] +
+        " of " +
+        cases.length +
+        (cases.length === 1 ? " prior example" : " prior examples")
+      : "";
 }
 function render() {
   if ($("cartLine"))
@@ -479,7 +459,6 @@ function render() {
   const { results, delta, differs } = outcome;
   $("find").disabled = false;
   if ($("ask")) $("ask").disabled = false;
-  linkedPanel();
   $("delta").className = differs ? "split" : "same";
   $("delta").textContent = delta
     ? money(delta) + " difference"
@@ -505,7 +484,7 @@ function render() {
       : differs
         ? "Which reading is right?"
         : "Both readings agree here") +
-    "</strong><p>" +
+    '</strong><span role="status" id="riskMessage"></span><p>' +
     (choice !== null
       ? (store.sample ? "Save locally for " : "Save to Jira issue ") +
         esc(store.story.key) +
@@ -518,6 +497,7 @@ function render() {
     ">" +
     icon(Bookmark) +
     " Save example</button>";
+  linkedPanel();
   if (!store.sample) {
     const label = manual ? "Manual threshold" : "Threshold from summary";
     $("decision").querySelector("p").textContent =
@@ -534,9 +514,11 @@ function render() {
   $("save").onclick = store.sample
     ? save
     : () => {
-        const warning = clashes(s, links.examples).filter((e) =>
-          e.against.includes(choice),
-        );
+        const warning = testProposals(
+          s,
+          records,
+          links.examples,
+        ).failures.filter((e) => e.against.includes(choice));
         dialog(
           "Save to " + esc(store.story.key) + "?",
           "<p>" +
@@ -544,14 +526,19 @@ function render() {
             " · Total " +
             money(results[choice].total) +
             "</p><p>This adds a regression example visible to people with issue access.</p>" +
+            (historyIssue ? "<p>" + esc(historyIssue) + "</p>" : "") +
             (links.status !== "ok"
               ? "<p>Linked decision check is " +
                 esc(links.status) +
                 ". Some conflicts may be missing.</p>"
               : "") +
             (warning.length
-              ? "<p>Conflicts with linked examples from " +
-                warning.map((e) => esc(e.issueKey)).join(", ") +
+              ? "<p>Breaks " +
+                warning.length +
+                (warning.length === 1
+                  ? " prior example from "
+                  : " prior examples from ") +
+                [...new Set(warning.map((e) => esc(e.issueKey)))].join(", ") +
                 ". Review the policy before confirming.</p>"
               : ""),
           "Confirm Jira save",

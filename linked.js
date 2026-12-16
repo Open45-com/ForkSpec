@@ -10,6 +10,13 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
   } catch {
     graph = null;
   }
+  const graphEmpty =
+    graph?.status === "ok" &&
+    Array.isArray(graph.ids) &&
+    graph.ids.length === 0;
+  const noFallback = graphEmpty
+    ? { source: "graph", status: "partial", graphEmpty, examples: [] }
+    : unavailable;
   let source = "graph",
     ids = graph?.ids,
     partial = graph?.status === "partial";
@@ -23,14 +30,16 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
       const response = await requestJira(
         "/rest/api/3/issue/" + issueId + "?fields=issuelinks",
       );
-      if (!response.ok) return unavailable;
+      if (!response.ok) return noFallback;
       const links = (await response.json())?.fields?.issuelinks;
-      if (!Array.isArray(links)) return unavailable;
+      if (!Array.isArray(links)) return noFallback;
+      if (graphEmpty && links.length === 0)
+        return { source: "graph", status: "ok", graphEmpty, examples: [] };
       source = "jira";
       ids = links.map((link) => (link.inwardIssue ?? link.outwardIssue)?.id);
       partial = ids.length > 5;
     } catch {
-      return unavailable;
+      return noFallback;
     }
   }
   const seen = new Set([String(issueId)]),
@@ -64,7 +73,7 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
       partial = true;
     }
   }
-  return { source, status: partial ? "partial" : "ok", examples };
+  return { source, graphEmpty, status: partial ? "partial" : "ok", examples };
 }
 
 export function sampleLinks() {
@@ -90,9 +99,18 @@ export function sampleLinks() {
   };
 }
 
-// Replay the linked witness under the current rules. Never compare different carts or minima.
-export function clashes(s, links) {
-  return links
+// Each saved cart keeps its coupon, fee and membership. Only the rules change.
+export function testProposals(s, records, links) {
+  const current = records.map(({ story, scenario, choice, expected }) => ({
+    issueKey: story.key,
+    threshold: scenario.threshold,
+    cart: scenario.cart,
+    confirmedRule: scenario.rules[choice],
+    expected,
+    current: true,
+  }));
+  const all = [...current, ...links];
+  const cases = all
     .filter((e) => validKey(e.issueKey) && e.threshold === s.threshold)
     .map((e) => {
       const { results } = compare({ ...s, cart: e.cart });
@@ -103,8 +121,19 @@ export function clashes(s, links) {
           r.eligible !== e.expected.eligible ? [i] : [],
         ),
       };
-    })
-    .filter((e) => e.against.length);
+    });
+  return {
+    cases,
+    excluded: all.length - cases.length,
+    broken: [0, 1].map(
+      (i) => cases.filter((e) => e.against.includes(i)).length,
+    ),
+    failures: cases.filter((e) => e.against.length),
+  };
+}
+
+export function clashes(s, links) {
+  return testProposals(s, [], links).failures;
 }
 
 export function agentRequest(

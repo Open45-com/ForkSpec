@@ -2,7 +2,12 @@ import { graphLinks, handler } from "../src/graph.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { confirm, sample } from "../domain.js";
-import { agentRequest, linkedExamples, clashes } from "../linked.js";
+import {
+  agentRequest,
+  linkedExamples,
+  clashes,
+  testProposals,
+} from "../linked.js";
 import { propose, readExamples } from "../src/actions.js";
 import { examples, compareShipping } from "../src/index.js";
 
@@ -272,4 +277,57 @@ test("successful Graph response returns only same-site IDs and records a safe co
     { status: "ok", ids: ["71"] },
   );
   assert.deepEqual(logs, [{ reason: "graph_success", status: 200, count: 1 }]);
+});
+test("both proposals replay current and linked carts with their own membership and fee", () => {
+  const guest = sample();
+  guest.cart.shipping = 0;
+  const current = confirm(record.story, guest, 0, "guest", record.savedAt);
+  const member = sample();
+  member.cart.member = true;
+  member.cart.shipping = 79;
+  const linked = confirm(
+    { ...record.story, key: "SHOP-2" },
+    member,
+    0,
+    "member",
+    record.savedAt,
+  );
+  const proposal = sample();
+  proposal.rules[0].membersOnly = true;
+  proposal.cart.member = true;
+  proposal.cart.coupon = 0;
+  const evidence = {
+    issueKey: linked.story.key,
+    cart: member.cart,
+    threshold: member.threshold,
+    expected: linked.expected,
+  };
+  const report = testProposals(
+    proposal,
+    [current],
+    [evidence, { ...evidence, threshold: 888 }],
+  );
+  assert.equal(report.excluded, 1);
+  assert.equal(report.cases.length, 2);
+  assert.deepEqual(report.broken, [1, 2]);
+  assert.deepEqual(
+    report.failures.map((e) => e.against),
+    [[0, 1], [1]],
+  );
+  assert.deepEqual(
+    report.cases.map((e) => e.results[1].total),
+    [900, 979],
+  );
+  assert.equal(report.cases[0].current, true);
+  assert.equal(proposal.cart.coupon, 0);
+});
+test("no available cases and other thresholds contribute no passes", () => {
+  const report = testProposals({ ...sample(), threshold: 1001 }, [record], []);
+  assert.deepEqual(report, {
+    excluded: 1,
+    cases: [],
+    broken: [0, 0],
+    failures: [],
+  });
+  assert.equal(testProposals(sample(), [], []).cases.length, 0);
 });

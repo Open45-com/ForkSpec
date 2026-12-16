@@ -28,21 +28,31 @@ async function host(page, options = {}) {
             return true;
           }
           if (name === "invoke" && payload.functionKey === "linkedIssues")
-            return options.noGraph
-              ? { status: "unavailable" }
-              : { status: "ok", ids: ["7"] };
+            return options.emptyGraph
+              ? { status: "ok", ids: [] }
+              : options.noGraph
+                ? { status: "unavailable" }
+                : { status: "ok", ids: ["7"] };
           if (name === "fetchProduct") {
             const { restPath: path, fetchRequestInit: init } = payload;
             if (path.endsWith("?fields=issuelinks"))
-              return options.fallback
+              return options.emptyJira
                 ? {
                     status: 200,
                     headers: {},
-                    body: JSON.stringify({
-                      fields: { issuelinks: [{ inwardIssue: { id: "7" } }] },
-                    }),
+                    body: JSON.stringify({ fields: { issuelinks: [] } }),
                   }
-                : { status: 403, headers: {} };
+                : options.fallback
+                  ? {
+                      status: 200,
+                      headers: {},
+                      body: JSON.stringify({
+                        fields: { issuelinks: [{ inwardIssue: { id: "7" } }] },
+                      }),
+                    }
+                  : { status: 403, headers: {} };
+            if (options.noHistory && path.endsWith("/99/properties"))
+              return { status: 403, headers: {} };
             if (init.method === "PUT") {
               if (options.readOnly) return { status: 403, headers: {} };
               localStorage.setItem("jira:" + path.split("/").pop(), init.body);
@@ -95,6 +105,13 @@ test("hosted build opens the issue agent and requires confirmation before a Jira
   expect(await page.evaluate(() => window.agent.prompt)).toContain("ORD-99");
   expect(await page.evaluate(() => window.agent.prompt)).toContain("ORD-7");
   await page.locator("#choose1").click();
+  await expect(page.locator("#riskMessage")).toHaveText(
+    "B breaks 1 of 1 prior example",
+  );
+  await expect(page.locator(".witness")).toContainText(
+    "ORD-7 expected ₹900 · B gives ₹950",
+  );
+  await page.screenshot({ path: "test-results/selected.png" });
   await page.locator("#save").click();
   await expect(page.locator("dialog")).toContainText("ORD-7");
   await page.locator("#cancel").click();
@@ -112,6 +129,10 @@ test("hosted build opens the issue agent and requires confirmation before a Jira
   expect(writes[0].record.expected.total).toBe(950);
   await page.reload();
   await expect(page.locator("#count")).toHaveText("1");
+  await expect(page.locator(".score")).toHaveText([
+    "A breaks 1/2",
+    "B breaks 1/2",
+  ]);
   await page.locator("#saved").click();
   await expect(page.locator(".record")).toContainText("Total ₹950");
   await page.locator("#replay0").click();
@@ -121,11 +142,11 @@ test("compact Jira shows the evidence and both receipts without scrolling", asyn
   page,
 }) => {
   await host(page);
-  await expect(page.locator("#links summary")).toContainText("ORD-7");
+  await expect(page.locator(".witness")).toContainText("ORD-7");
   for (const width of [490, 360, 420, 640, 820]) {
     await page.setViewportSize({ width, height: 700 });
     const [a, b, links] = await Promise.all(
-      ["#choose0", "#choose1", "#links"].map((id) =>
+      ["#choose0", "#choose1", "#decision"].map((id) =>
         page.locator(id).boundingBox(),
       ),
     );
@@ -165,6 +186,10 @@ test("unseen threshold, convergence, exact boundary and free delivery with zero 
 }) => {
   await host(page, { summary: "Free delivery from INR 2,345" });
   await expect(page.locator("#delta")).toHaveText("Same outcome");
+  await expect(page.locator(".source")).toContainText(
+    "1 excluded by threshold",
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
   await page.locator("#separate").click();
   await expect(page.locator(".total strong")).toHaveText(["₹2,145", "₹2,195"]);
   await page.locator("#cartEditor summary").click();
@@ -194,10 +219,60 @@ test("Jira fallback labels linked evidence without claiming Graph success", asyn
   page,
 }) => {
   await host(page, { noGraph: true, fallback: true });
-  await expect(page.locator("#links summary")).toContainText(
-    "Jira links · ORD-7",
+  await expect(page.locator(".source")).toContainText(
+    "Jira links · Graph unavailable",
   );
+  await expect(page.locator(".witness")).toContainText("ORD-7");
   await page.locator("#links summary").click();
   await page.locator("#use0").click();
   await expect(page.locator("#cartLine")).toContainText("ORD-7 cart");
+});
+test("Graph zero stays visible when Jira is empty or supplies links", async ({
+  page,
+}) => {
+  await host(page, { emptyGraph: true, emptyJira: true });
+  await expect(page.locator(".source")).toHaveText("Teamwork Graph · 0 links");
+  await expect(page.locator("#links summary")).toContainText(
+    "No comparable examples",
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
+});
+test("an empty Graph result and a real Jira fallback remain distinct", async ({
+  page,
+}) => {
+  await host(page, { emptyGraph: true, fallback: true });
+  await expect(page.locator(".source")).toContainText(
+    "Teamwork Graph · 0 links · Jira links used",
+  );
+  await expect(page.locator(".witness")).toContainText("ORD-7");
+});
+test("history denial does not turn unavailable evidence into a pass", async ({
+  page,
+}) => {
+  await host(page, { noHistory: true, noGraph: true });
+  await expect(page.locator(".source")).toHaveText(
+    "History unavailable · Links unavailable",
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
+  await expect(page.locator("#count")).toHaveText("?");
+});
+test("replay restores the failing cart but retains the proposed rules", async ({
+  page,
+}) => {
+  await host(page);
+  await page.locator("#cartEditor summary").click();
+  await page.locator("#coupon").fill("0");
+  await expect(page.locator("#delta")).toHaveText("Same outcome");
+  await page
+    .getByRole("button", { name: "Replay failure from ORD-7" })
+    .press("Enter");
+  await expect(page.locator(".total strong")).toHaveText(["₹900", "₹950"]);
+  await page.getByRole("button", { name: "Edit reading B" }).click();
+  await page.locator("#timing").selectOption("before");
+  await page.locator("#apply").click();
+  await expect(page.locator(".score")).toHaveText([
+    "A breaks 0/1",
+    "B breaks 0/1",
+  ]);
+  await expect(page.locator(".witness")).toHaveCount(0);
 });
