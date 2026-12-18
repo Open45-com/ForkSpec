@@ -1,4 +1,5 @@
-import api from "@forge/api";
+import api, { route } from "@forge/api";
+import { checkTitles } from "./checkTitles.js";
 import { makeResolver } from "@forge/resolver";
 
 // JiraWorkItemHierarchy returns a connection. Only request the identifiers
@@ -10,6 +11,7 @@ export const hierarchy = `query ForkSpec_Links($id: ID!) {
   }
 }`;
 const codes = new Set([
+  "OperationNotSupported",
   "FORBIDDEN",
   "UNAUTHORIZED",
   "UNAUTHENTICATED",
@@ -83,7 +85,33 @@ export async function graphLinks({ context }, log = console.info) {
     return fail(response.ok ? "graph_invalid_json" : "graph_http_error");
   }
   if (!response.ok) return fail("graph_http_error", body?.errors?.[0]);
-  if (body?.errors?.length) return fail("graph_query_error", body.errors[0]);
+  if (body?.errors?.length) {
+    const failed = fail("graph_query_error", body.errors[0]);
+    if (body.errors[0]?.extensions?.classification !== "OperationNotSupported")
+      return failed;
+    try {
+      const res = await api
+        .asUser()
+        .requestJira(route`/rest/api/3/issue/${issue}?fields=issuelinks`);
+      if (!res.ok) return failed;
+      const links = (await res.json()).fields.issuelinks.map((link) => {
+        const item = link.inwardIssue || link.outwardIssue;
+        return { id: item?.id, key: item?.key, title: item?.fields?.summary };
+      });
+      const keys = await checkTitles(site, links, (query, variables) =>
+        api.asUser().requestTeamworkGraph(query, variables),
+      );
+      if (!keys.size) return failed;
+      return {
+        source: "jira",
+        status: links.length > 5 ? "partial" : "ok",
+        ids: links.slice(0, 5).map((item) => item.id),
+        verifiedTitles: links.slice(0, 5).filter((item) => keys.has(item.key)),
+      };
+    } catch {
+      return failed;
+    }
+  }
   const connection = body?.data?.jiraWorkItemHierarchy;
   if (!Array.isArray(connection?.edges))
     return fail("graph_missing_connection");

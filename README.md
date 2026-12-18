@@ -1,5 +1,7 @@
 # ForkSpec
 
+When Forge reports `OperationNotSupported` for the hierarchy filter, Jira supplies the links. The app checks up to five linked titles through Teamwork Graph `objects` as the viewer. A verified title requires a matching site, issue ID, key and summary. It confirms the record title only. Jira remains the source of the relationship.
+
 Codegeist 2026 · Software Teams · Jira Forge Custom UI
 
 **Would this customer pay ₹900 or ₹950?** A checkout story promises free shipping from ₹1,000. A ₹1,100 cart with a ₹200 coupon qualifies if the threshold is checked before discount. Checking afterwards adds ₹50 shipping. ForkSpec turns that ambiguity into a reproducible acceptance example a product manager can confirm.

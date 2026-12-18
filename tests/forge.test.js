@@ -183,6 +183,27 @@ test("real resolver binds trusted site and issue, excludes foreign ARIs and emit
   );
   assert.deepEqual(logs, [{ reason: "graph_partial", status: 200, count: 1 }]);
 });
+test("title verification preserves Jira provenance and rejects stale titles", async () => {
+  for (const title of ["Cart", "Earlier title"]) {
+    const result = await linkedExamples({
+      issueId: "99",
+      invoke: async () => ({
+        source: "jira",
+        status: "ok",
+        ids: ["7"],
+        verifiedTitles: [{ id: "7", key: "QA-7", title }],
+      }),
+      requestJira: async (path) =>
+        Response.json(
+          path.endsWith("/properties")
+            ? { keys: [] }
+            : { key: "QA-7", fields: { summary: "Cart" } },
+        ),
+    });
+    assert.equal(result.source, "jira");
+    assert.equal(result.verifiedTitles, title === "Cart" ? 1 : undefined);
+  }
+});
 test("Graph HTTP and GraphQL failures log only safe structural fields", async (t) => {
   const { default: api } = await import("@forge/api");
   const logs = [];

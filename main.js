@@ -355,7 +355,11 @@ function evidenceSource() {
     ? "Teamwork Graph · 0 links" +
       (links.source === "jira" ? " · Jira links used" : "")
     : links.source === "jira"
-      ? "Jira links · Graph unavailable"
+      ? links.verifiedTitles
+        ? "Jira links · Teamwork Graph verified " +
+          links.verifiedTitles +
+          (links.verifiedTitles === 1 ? " title" : " titles")
+        : "Jira links · Graph unavailable"
       : "Teamwork Graph";
   return source + (links.status === "partial" ? " · Partial" : "");
 }

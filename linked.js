@@ -17,7 +17,7 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
   const noFallback = graphEmpty
     ? { source: "graph", status: "partial", graphEmpty, examples: [] }
     : unavailable;
-  let source = "graph",
+  let source = graph?.source === "jira" ? "jira" : "graph",
     ids = graph?.ids,
     partial = graph?.status === "partial";
   if (
@@ -44,6 +44,7 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
   }
   const seen = new Set([String(issueId)]),
     examples = [];
+  let verifiedTitles = 0;
   for (const id of ids.slice(0, 5)) {
     if (typeof id !== "string" || !/^\d+$/.test(id)) {
       partial = true;
@@ -58,6 +59,15 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
         return res.json();
       };
       const issue = await get("?fields=summary");
+      if (
+        graph?.verifiedTitles?.some(
+          (item) =>
+            item.id === id &&
+            item.key === issue.key &&
+            item.title === issue.fields?.summary,
+        )
+      )
+        verifiedTitles++;
       const result = await readExamples(
         issue.key,
         {
@@ -73,7 +83,13 @@ export async function linkedExamples({ issueId, invoke, requestJira }) {
       partial = true;
     }
   }
-  return { source, graphEmpty, status: partial ? "partial" : "ok", examples };
+  return {
+    source,
+    graphEmpty,
+    status: partial ? "partial" : "ok",
+    examples,
+    ...(verifiedTitles ? { verifiedTitles } : {}),
+  };
 }
 
 export function sampleLinks() {
